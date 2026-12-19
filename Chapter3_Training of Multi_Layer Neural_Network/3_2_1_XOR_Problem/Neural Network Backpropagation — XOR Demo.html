@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural Network Backpropagation — XOR Demo (Figure 3-8)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars & crisp rendering */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+    .pulse-arrow {
+      transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+    }
+    input[type="range"] {
+      accent-color: #6366f1;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 shrink-0">
+          <!-- Neural Network Icon -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="4" height="4" rx="1" />
+            <rect x="2" y="16" width="4" height="4" rx="1" />
+            <circle cx="12" cy="6" r="2.2" />
+            <circle cx="12" cy="12" r="2.2" />
+            <circle cx="12" cy="18" r="2.2" />
+            <circle cx="20" cy="12" r="2.2" />
+            <path d="M6 6h3.8M6 18h3.8M6 6l4 5.5M6 18l4-5.5M14.2 6L18 11M14.2 12h3.6M14.2 18L18 13" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Neural Network Backpropagation — XOR Demo (Figure 3-8)
+            </h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              3 → 4 → 1 Sigmoid
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+            Practice by Somnang MeanLeap (00) • Sequential SGD (α = <span id="headerAlpha">0.90</span>)
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Status Pill & Theme Toggle -->
+      <div class="flex items-center gap-2.5 self-end sm:self-auto">
+        <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="statusText">Untrained (Random Weights)</span>
+        </div>
+        <button id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Training Controls Bar -->
+    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+        
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="trainBatchBtn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            <span id="trainBatchLabel">Train 10,000 Epochs</span>
+          </button>
+
+          <button id="playPauseBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 transition flex items-center gap-2">
+            <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+            <span id="playPauseText">Continuous Train</span>
+          </button>
+
+          <button id="stepEpochBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-medium text-sm border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+            Step 1 Epoch
+          </button>
+
+          <button id="resetBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-medium text-sm border border-rose-500/20 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            Reset Weights
+          </button>
+        </div>
+
+        <!-- Hyperparameters & Live Telemetry -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-center pt-3 xl:pt-0 border-t xl:border-t-0 border-slate-200 dark:border-slate-800">
+          <!-- Learning Rate Slider -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-medium">
+              <label for="alphaSlider" class="text-slate-600 dark:text-slate-400">Learning Rate (α)</label>
+              <span id="alphaValue" class="font-mono font-bold text-indigo-600 dark:text-indigo-400">0.90</span>
+            </div>
+            <input id="alphaSlider" type="range" min="0.05" max="2.0" step="0.05" value="0.90" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- Target Batch Epochs Selector -->
+          <div class="space-y-1">
+            <label for="targetEpochsSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400">Batch Target</label>
+            <select id="targetEpochsSelect" class="w-full px-2.5 py-1.5 rounded-xl text-xs font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="1000">1,000 Epochs</option>
+              <option value="5000">5,000 Epochs</option>
+              <option value="10000" selected>10,000 Epochs (Default)</option>
+              <option value="25000">25,000 Epochs</option>
+            </select>
+          </div>
+
+          <!-- Animation Speed Control -->
+          <div class="space-y-1">
+            <label for="speedSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-400">Training Speed</label>
+            <select id="speedSelect" class="w-full px-2.5 py-1.5 rounded-xl text-xs font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="1">Slow (1 ep/frame)</option>
+              <option value="25">Medium (25 ep/frame)</option>
+              <option value="250" selected>Fast (250 ep/frame)</option>
+              <option value="1000">Turbo (1,000 ep/frame)</option>
+            </select>
+          </div>
+
+          <!-- Epoch & MSE Readouts -->
+          <div class="flex items-center justify-between sm:justify-end gap-4 px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Epochs</div>
+              <div id="epochCounter" class="font-mono text-sm sm:text-base font-bold text-slate-900 dark:text-white">0</div>
+            </div>
+            <div class="h-7 w-px bg-slate-300 dark:bg-slate-700"></div>
+            <div class="text-right">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Mean Sq Error</div>
+              <div id="mseCounter" class="font-mono text-sm sm:text-base font-bold text-cyan-600 dark:text-cyan-400">0.250000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Interactive Workspace: 2 Columns on Large Screens -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column (7 cols): Figure 3-8 Interactive Architecture Visualizer & Loss Chart -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- Architecture Visualizer Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>Interactive Architecture Visualizer (Figure 3-8)</span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Hover over any directed connection or node to inspect exact weights and Sigmoid activations.
+              </p>
+            </div>
+
+            <!-- Weight Legend -->
+            <div class="flex items-center gap-3 text-xs font-mono bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <span class="w-3 h-1 rounded-full bg-emerald-500 inline-block"></span> W &gt; 0
+              </span>
+              <span class="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                <span class="w-3 h-1 rounded-full bg-rose-500 inline-block"></span> W &lt; 0
+              </span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Container -->
+          <div class="relative w-full rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden">
+            <svg id="networkSvg" viewBox="0 0 760 430" class="w-full h-auto block select-none">
+              <defs>
+                <!-- Dynamic Arrowhead Markers for Positive, Negative, and Neutral Weights -->
+                <marker id="arrow-pos" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#10b981" />
+                </marker>
+                <marker id="arrow-neg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f43f5e" />
+                </marker>
+                <marker id="arrow-out" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6366f1" />
+                </marker>
+              </defs>
+
+              <!-- Layer Column Headers -->
+              <text x="115" y="28" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px] font-semibold uppercase tracking-wider">Input Layer (3)</text>
+              <text x="360" y="28" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px] font-semibold uppercase tracking-wider">Hidden Layer (4 Sigmoid)</text>
+              <text x="585" y="28" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px] font-semibold uppercase tracking-wider">Output (1)</text>
+
+              <!-- Connection Edges Group -->
+              <g id="edgesLayer"></g>
+
+              <!-- Nodes Group -->
+              <g id="nodesLayer"></g>
+
+              <!-- Figure Caption matching original diagram -->
+              <text x="380" y="412" text-anchor="middle" class="fill-slate-600 dark:fill-slate-400 text-[12px] italic">
+                Figure 3-8. Neural network that consists of three input nodes and a single output node
+              </text>
+            </svg>
+
+            <!-- Floating Hover Tooltip -->
+            <div id="svgTooltip" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute z-20 px-3 py-2 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-xs font-mono shadow-xl border border-slate-700 backdrop-blur-sm">
+            </div>
+          </div>
+
+          <!-- Active Probe Summary Bar -->
+          <div class="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+            <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">Probe Input x</span>
+              <span id="probeInputText" class="font-semibold text-slate-900 dark:text-white">[0, 0, 1]</span>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">Hidden y1</span>
+              <span id="probeHiddenText" class="font-semibold text-indigo-600 dark:text-indigo-400 truncate block">[0.50, 0.50, 0.50, 0.50]</span>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">Output y</span>
+              <span id="probeOutputText" class="font-semibold text-cyan-600 dark:text-cyan-400">0.500000000</span>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase">Target d / Error</span>
+              <span id="probeErrorText" class="font-semibold text-amber-600 dark:text-amber-400">0 (e: -0.500)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- MSE Loss Curve & 2D Decision Boundary Row -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Mean Squared Error Curve -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Training Loss Curve (MSE)</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Convergence over epochs</p>
+              </div>
+              <span id="lossBadge" class="text-xs font-mono px-2 py-0.5 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
+                MSE: 0.2500
+              </span>
+            </div>
+            <div class="relative flex-1 min-h-[185px] w-full rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80 p-2">
+              <canvas id="lossCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- 2D XOR Decision Boundary Heatmap -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">2D XOR Decision Surface</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Output y across (x1, x2) ∈ [0, 1]²</p>
+              </div>
+              <div class="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>0
+                <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block ml-1"></span>1
+              </div>
+            </div>
+            <div class="relative flex-1 min-h-[185px] w-full rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex items-center justify-center p-2">
+              <canvas id="heatmapCanvas" class="w-full h-full max-h-[195px] rounded-lg block cursor-crosshair"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column (5 cols): XOR Truth Table, Custom Input Tester, Matrices & Code -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- XOR Truth Table & High-Precision Predictions -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">XOR Truth Table & Live Output</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Click any row to inspect forward pass in Figure 3-8</p>
+            </div>
+            <span class="text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
+              15-digit precision
+            </span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-2.5 px-3">Input [x1, x2, 1]</th>
+                  <th class="py-2.5 px-2 text-center">Target d</th>
+                  <th class="py-2.5 px-3">Predicted Output y</th>
+                  <th class="py-2.5 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="truthTableBody" class="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs font-mono">
+                <!-- Populated dynamically by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Interactive Custom Input Tester -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Interactive Input Probe</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Test binary or continuous values on the trained network</p>
+            </div>
+            <button id="toggleContinuousBtn" type="button" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 border border-indigo-500/20 transition">
+              Mode: Binary / Slider
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Input x1 -->
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold font-mono text-slate-700 dark:text-slate-200">Input x1</span>
+                <span id="customX1Val" class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">0.00</span>
+              </div>
+              <input id="customX1Slider" type="range" min="0" max="1" step="0.01" value="0" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer" />
+              <div class="flex gap-1.5">
+                <button type="button" onclick="setCustomInput(0, null)" class="flex-1 py-1 text-xs font-mono rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition">0</button>
+                <button type="button" onclick="setCustomInput(1, null)" class="flex-1 py-1 text-xs font-mono rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition">1</button>
+              </div>
+            </div>
+
+            <!-- Input x2 -->
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold font-mono text-slate-700 dark:text-slate-200">Input x2</span>
+                <span id="customX2Val" class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">0.00</span>
+              </div>
+              <input id="customX2Slider" type="range" min="0" max="1" step="0.01" value="0" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer" />
+              <div class="flex gap-1.5">
+                <button type="button" onclick="setCustomInput(null, 0)" class="flex-1 py-1 text-xs font-mono rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition">0</button>
+                <button type="button" onclick="setCustomInput(null, 1)" class="flex-1 py-1 text-xs font-mono rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition">1</button>
+              </div>
+            </div>
+
+            <!-- Bias Input x3 -->
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold font-mono text-slate-700 dark:text-slate-200">Bias x3</span>
+                <span id="customBiasVal" class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">1.00</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug my-1">
+                Constant bias input node (<code class="text-indigo-500">X[:, 2] = 1</code>) as shown in Figure 3-8.
+              </p>
+              <label class="inline-flex items-center gap-2 text-xs font-mono cursor-pointer select-none">
+                <input id="biasLockCheckbox" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+                <span class="text-slate-600 dark:text-slate-300">Lock Bias = 1</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabbed Inspector: Live Weight Matrices (W1, W2) & Python Reference Code -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-3">
+            <div class="flex gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <button id="tabMatricesBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition">
+                Live Weights (W1, W2)
+              </button>
+              <button id="tabPythonBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+                Python Reference Code
+              </button>
+            </div>
+            <button id="copyActiveTabBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copyBtnText">Copy</span>
+            </button>
+          </div>
+
+          <!-- Tab 1: Live Weight Matrices -->
+          <div id="matricesPanel" class="space-y-4 font-mono text-xs">
+            <div>
+              <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1.5">
+                <span class="font-semibold text-slate-700 dark:text-slate-200">W1 (4 × 3) — Input to Hidden Weights</span>
+                <span>[w_x1, w_x2, w_bias]</span>
+              </div>
+              <div id="w1MatrixContainer" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto space-y-1">
+                <!-- Dynamic W1 rows -->
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-1.5">
+                <span class="font-semibold text-slate-700 dark:text-slate-200">W2 (1 × 4) — Hidden to Output Weights</span>
+                <span>[w_h1, w_h2, w_h3, w_h4]</span>
+              </div>
+              <div id="w2MatrixContainer" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                <!-- Dynamic W2 row -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Original Python Code Reference -->
+          <div id="pythonPanel" class="hidden space-y-3">
+            <div class="flex gap-1.5 text-xs font-mono">
+              <button type="button" onclick="showPyFile('test')" id="pyBtn-test" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold">TestBackpropXOR.py</button>
+              <button type="button" onclick="showPyFile('backprop')" id="pyBtn-backprop" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">BackpropXOR.py</button>
+              <button type="button" onclick="showPyFile('sigmoid')" id="pyBtn-sigmoid" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Sigmoid.py</button>
+            </div>
+            <pre id="pythonCodeDisplay" class="p-3.5 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto leading-relaxed border border-slate-800 max-h-[260px]"></pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium shadow-2xl border border-slate-700 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Copied to clipboard!</span>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. EXACT MATHEMATICAL MODEL (Matching Sigmoid.py, BackpropXOR.py, TestBackpropXOR.py)
+     * ============================================================================
+     */
+
+    // Training dataset X (4x3) with bias column x3 = 1, and target D (4x1)
+    const X_DATA = [
+      [0, 0, 1],
+      [0, 1, 1],
+      [1, 0, 1],
+      [1, 1, 1]
+    ];
+    const D_DATA = [0, 1, 1, 0];
+
+    // Sigmoid activation function: 1.0 / (1.0 + exp(-x))
+    function sigmoid(x) {
+      return 1.0 / (1.0 + Math.exp(-x));
+    }
+
+    // Network State
+    let W1 = []; // 4 x 3 matrix
+    let W2 = []; // 1 x 4 matrix (stored as 1D array of length 4)
+    let alpha = 0.90;
+    let epoch = 0;
+    let lossHistory = []; // Array of { epoch, mse }
+
+    // Active probe state for visualizer
+    let activeRowIndex = 0; // 0..3 for truth table highlight, or -1 for custom slider input
+    let probeInput = [0, 0, 1];
+    let probeV1 = [0, 0, 0, 0];
+    let probeY1 = [0.5, 0.5, 0.5, 0.5];
+    let probeV = 0;
+    let probeY = 0.5;
+
+    // Training loop control
+    let isContinuousRunning = false;
+    let batchRemaining = 0;
+    let animFrameId = null;
+
+    // Initialize weights randomly in [-1, 1] just like `2 * np.random.random(...) - 1`
+    function initializeWeights() {
+      W1 = Array.from({ length: 4 }, () =>
+        Array.from({ length: 3 }, () => 2.0 * Math.random() - 1.0)
+      );
+      W2 = Array.from({ length: 4 }, () => 2.0 * Math.random() - 1.0);
+      epoch = 0;
+      lossHistory = [];
+      recordLossPoint();
+    }
+
+    // Forward pass for a single 3-element input vector x = [x1, x2, x3]
+    function forwardPass(x) {
+      const v1 = new Array(4);
+      const y1 = new Array(4);
+      for (let i = 0; i < 4; i++) {
+        const sum = W1[i][0] * x[0] + W1[i][1] * x[1] + W1[i][2] * x[2];
+        v1[i] = sum;
+        y1[i] = sigmoid(sum);
+      }
+
+      let v = 0;
+      for (let i = 0; i < 4; i++) {
+        v += W2[i] * y1[i];
+      }
+      const y = sigmoid(v);
+
+      return { v1, y1, v, y };
+    }
+
+    // Exact sequential/stochastic BackpropXOR step for 1 epoch (k = 0..3)
+    function trainOneEpoch() {
+      const N = 4;
+      for (let k = 0; k < N; k++) {
+        const x = X_DATA[k];
+        const d = D_DATA[k];
+
+        // Forward pass
+        const { y1, y } = forwardPass(x);
+
+        // Output layer error & delta
+        const e = d - y;
+        const delta = y * (1.0 - y) * e;
+
+        // Hidden layer error & delta1
+        const e1 = new Array(4);
+        const delta1 = new Array(4);
+        for (let i = 0; i < 4; i++) {
+          e1[i] = W2[i] * delta;
+          delta1[i] = y1[i] * (1.0 - y1[i]) * e1[i];
+        }
+
+        // Update W1 (4x3): W1 = W1 + (alpha * delta1).reshape(4, 1) * x.reshape(1, 3)
+        for (let i = 0; i < 4; i++) {
+          const factor = alpha * delta1[i];
+          for (let j = 0; j < 3; j++) {
+            W1[i][j] += factor * x[j];
+          }
+        }
+
+        // Update W2 (1x4): W2 = W2 + alpha * delta * y1
+        for (let i = 0; i < 4; i++) {
+          W2[i] += alpha * delta * y1[i];
+        }
+      }
+      epoch += 1;
+    }
+
+    // Compute Mean Squared Error across all 4 XOR patterns
+    function computeMSE() {
+      let sumSq = 0;
+      for (let k = 0; k < 4; k++) {
+        const { y } = forwardPass(X_DATA[k]);
+        const err = D_DATA[k] - y;
+        sumSq += err * err;
+      }
+      return sumSq / 4.0;
+    }
+
+    function recordLossPoint() {
+      const mse = computeMSE();
+      lossHistory.push({ epoch, mse });
+      // Downsample history gently if it grows very large while preserving start and end
+      if (lossHistory.length > 600) {
+        const filtered = [];
+        for (let i = 0; i < lossHistory.length; i++) {
+          if (i === 0 || i === lossHistory.length - 1 || i % 2 === 0) {
+            filtered.push(lossHistory[i]);
+          }
+        }
+        lossHistory = filtered;
+      }
+      return mse;
+    }
+
+    /**
+     * ============================================================================
+     * 2. INTERACTIVE FIGURE 3-8 SVG ARCHITECTURE RENDERER
+     * ============================================================================
+     */
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    // Node coordinates matching Figure 3-8 geometry
+    const INPUT_NODES = [
+      { id: 'x1', label: 'x1', x: 115, y: 110 },
+      { id: 'x2', label: 'x2', x: 115, y: 215 },
+      { id: 'x3', label: 'x3 (Bias)', x: 115, y: 320 }
+    ];
+
+    const HIDDEN_NODES = [
+      { id: 'h1', label: 'y1[0]', x: 360, y: 70 },
+      { id: 'h2', label: 'y1[1]', x: 360, y: 166 },
+      { id: 'h3', label: 'y1[2]', x: 360, y: 263 },
+      { id: 'h4', label: 'y1[3]', x: 360, y: 360 }
+    ];
+
+    const OUTPUT_NODE = { id: 'y', label: 'y', x: 585, y: 215 };
+
+    // Store references to SVG elements for zero-flicker fast updates
+    const edgeElementsW1 = []; // [4][3]
+    const edgeElementsW2 = []; // [4]
+    const inputValTexts = [];
+    const hiddenCircleEls = [];
+    const hiddenValTexts = [];
+    let outputCircleEl = null;
+    let outputValText = null;
+
+    function buildNetworkSVG() {
+      const edgesLayer = document.getElementById('edgesLayer');
+      const nodesLayer = document.getElementById('nodesLayer');
+      edgesLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+
+      const boxW = 28;
+      const boxH = 28;
+      const circleR = 23;
+
+      // 1. Build W1 edges (Input -> Hidden)
+      for (let i = 0; i < 4; i++) {
+        edgeElementsW1[i] = [];
+        for (let j = 0; j < 3; j++) {
+          const src = INPUT_NODES[j];
+          const dst = HIDDEN_NODES[i];
+
+          // Start at right edge of input rectangle
+          const x1 = src.x + boxW / 2;
+          const y1 = src.y;
+
+          // End at circumference of hidden circle
+          const angle = Math.atan2(dst.y - y1, dst.x - x1);
+          const x2 = dst.x - (circleR + 2) * Math.cos(angle);
+          const y2 = dst.y - (circleR + 2) * Math.sin(angle);
+
+          const line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('x1', x1);
+          line.setAttribute('y1', y1);
+          line.setAttribute('x2', x2);
+          line.setAttribute('y2', y2);
+          line.setAttribute('class', 'pulse-arrow cursor-pointer');
+          line.setAttribute('stroke-linecap', 'round');
+
+          // Wider invisible hit target for easy hovering
+          const hitLine = document.createElementNS(SVG_NS, 'line');
+          hitLine.setAttribute('x1', x1);
+          hitLine.setAttribute('y1', y1);
+          hitLine.setAttribute('x2', x2);
+          hitLine.setAttribute('y2', y2);
+          hitLine.setAttribute('stroke', 'transparent');
+          hitLine.setAttribute('stroke-width', '14');
+          hitLine.setAttribute('class', 'cursor-pointer');
+
+          const showEdgeTooltip = (evt) => {
+            const wVal = W1[i][j];
+            showTooltip(
+              evt,
+              `W1[${i}][${j}] (${src.id} → ${dst.id})<br/>Weight: <span class="${wVal >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${wVal.toFixed(6)}</span>`
+            );
+          };
+
+          hitLine.addEventListener('mousemove', showEdgeTooltip);
+          hitLine.addEventListener('mouseleave', hideTooltip);
+
+          edgesLayer.appendChild(line);
+          edgesLayer.appendChild(hitLine);
+          edgeElementsW1[i][j] = line;
+        }
+      }
+
+      // 2. Build W2 edges (Hidden -> Output)
+      for (let i = 0; i < 4; i++) {
+        const src = HIDDEN_NODES[i];
+        const dst = OUTPUT_NODE;
+
+        const angle = Math.atan2(dst.y - src.y, dst.x - src.x);
+        const x1 = src.x + circleR * Math.cos(angle);
+        const y1 = src.y + circleR * Math.sin(angle);
+        const x2 = dst.x - (circleR + 2) * Math.cos(angle);
+        const y2 = dst.y - (circleR + 2) * Math.sin(angle);
+
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('class', 'pulse-arrow cursor-pointer');
+        line.setAttribute('stroke-linecap', 'round');
+
+        const hitLine = document.createElementNS(SVG_NS, 'line');
+        hitLine.setAttribute('x1', x1);
+        hitLine.setAttribute('y1', y1);
+        hitLine.setAttribute('x2', x2);
+        hitLine.setAttribute('y2', y2);
+        hitLine.setAttribute('stroke', 'transparent');
+        hitLine.setAttribute('stroke-width', '14');
+        hitLine.setAttribute('class', 'cursor-pointer');
+
+        const showEdgeTooltip = (evt) => {
+          const wVal = W2[i];
+          showTooltip(
+            evt,
+            `W2[0][${i}] (${src.id} → y)<br/>Weight: <span class="${wVal >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${wVal.toFixed(6)}</span>`
+          );
+        };
+
+        hitLine.addEventListener('mousemove', showEdgeTooltip);
+        hitLine.addEventListener('mouseleave', hideTooltip);
+
+        edgesLayer.appendChild(line);
+        edgesLayer.appendChild(hitLine);
+        edgeElementsW2[i] = line;
+      }
+
+      // Output outgoing arrow (matching Figure 3-8 right-pointing arrow)
+      const outArrow = document.createElementNS(SVG_NS, 'line');
+      outArrow.setAttribute('x1', OUTPUT_NODE.x + circleR);
+      outArrow.setAttribute('y1', OUTPUT_NODE.y);
+      outArrow.setAttribute('x2', OUTPUT_NODE.x + circleR + 75);
+      outArrow.setAttribute('y2', OUTPUT_NODE.y);
+      outArrow.setAttribute('stroke', '#6366f1');
+      outArrow.setAttribute('stroke-width', '2.5');
+      outArrow.setAttribute('marker-end', 'url(#arrow-out)');
+      edgesLayer.appendChild(outArrow);
+
+      // 3. Build Input Nodes (Rectangles as in Figure 3-8)
+      INPUT_NODES.forEach((node, idx) => {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cursor-pointer');
+
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', node.x - boxW / 2);
+        rect.setAttribute('y', node.y - boxH / 2);
+        rect.setAttribute('width', boxW);
+        rect.setAttribute('height', boxH);
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('class', 'fill-white dark:fill-slate-900 stroke-slate-800 dark:stroke-slate-200');
+        rect.setAttribute('stroke-width', '2.2');
+
+        // Left label (e.g., x1, x2, x3)
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', node.x - boxW / 2 - 10);
+        label.setAttribute('y', node.y + 4);
+        label.setAttribute('text-anchor', 'end');
+        label.setAttribute('class', 'fill-slate-700 dark:fill-slate-300 font-mono text-[12px] font-semibold');
+        label.textContent = node.label;
+
+        // Value inside rectangle
+        const valText = document.createElementNS(SVG_NS, 'text');
+        valText.setAttribute('x', node.x);
+        valText.setAttribute('y', node.y + 4);
+        valText.setAttribute('text-anchor', 'middle');
+        valText.setAttribute('class', 'fill-slate-900 dark:fill-white font-mono text-[11px] font-bold');
+        valText.textContent = '0';
+
+        g.addEventListener('mousemove', (evt) => {
+          showTooltip(evt, `Input Node <b>${node.label}</b><br/>Value: <span class="text-cyan-400 font-bold">${probeInput[idx].toFixed(2)}</span>`);
+        });
+        g.addEventListener('mouseleave', hideTooltip);
+
+        g.appendChild(rect);
+        g.appendChild(label);
+        g.appendChild(valText);
+        nodesLayer.appendChild(g);
+        inputValTexts.push(valText);
+      });
+
+      // 4. Build Hidden Nodes (4 Circles as in Figure 3-8)
+      HIDDEN_NODES.forEach((node, idx) => {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cursor-pointer');
+
+        const circle = document.createElementNS(SVG_NS, 'circle');
+        circle.setAttribute('cx', node.x);
+        circle.setAttribute('cy', node.y);
+        circle.setAttribute('r', circleR);
+        circle.setAttribute('class', 'stroke-slate-800 dark:stroke-slate-200 transition-colors duration-150');
+        circle.setAttribute('stroke-width', '2.2');
+        circle.setAttribute('fill', '#1e293b');
+
+        const valText = document.createElementNS(SVG_NS, 'text');
+        valText.setAttribute('x', node.x);
+        valText.setAttribute('y', node.y + 4);
+        valText.setAttribute('text-anchor', 'middle');
+        valText.setAttribute('class', 'font-mono text-[11px] font-bold');
+        valText.textContent = '0.50';
+
+        const subLabel = document.createElementNS(SVG_NS, 'text');
+        subLabel.setAttribute('x', node.x);
+        subLabel.setAttribute('y', node.y - circleR - 6);
+        subLabel.setAttribute('text-anchor', 'middle');
+        subLabel.setAttribute('class', 'fill-slate-500 dark:fill-slate-400 font-mono text-[10px]');
+        subLabel.textContent = node.label;
+
+        g.addEventListener('mousemove', (evt) => {
+          showTooltip(
+            evt,
+            `Hidden Node <b>${node.label}</b><br/>Pre-act v1[${idx}]: ${probeV1[idx].toFixed(4)}<br/>Sigmoid y1[${idx}]: <span class="text-indigo-400 font-bold">${probeY1[idx].toFixed(6)}</span>`
+          );
+        });
+        g.addEventListener('mouseleave', hideTooltip);
+
+        g.appendChild(circle);
+        g.appendChild(valText);
+        g.appendChild(subLabel);
+        nodesLayer.appendChild(g);
+        hiddenCircleEls.push(circle);
+        hiddenValTexts.push(valText);
+      });
+
+      // 5. Build Output Node (Circle + Label)
+      const outG = document.createElementNS(SVG_NS, 'g');
+      outG.setAttribute('class', 'cursor-pointer');
+
+      outputCircleEl = document.createElementNS(SVG_NS, 'circle');
+      outputCircleEl.setAttribute('cx', OUTPUT_NODE.x);
+      outputCircleEl.setAttribute('cy', OUTPUT_NODE.y);
+      outputCircleEl.setAttribute('r', circleR);
+      outputCircleEl.setAttribute('class', 'stroke-slate-800 dark:stroke-slate-200 transition-colors duration-150');
+      outputCircleEl.setAttribute('stroke-width', '2.4');
+      outputCircleEl.setAttribute('fill', '#1e293b');
+
+      outputValText = document.createElementNS(SVG_NS, 'text');
+      outputValText.setAttribute('x', OUTPUT_NODE.x);
+      outputValText.setAttribute('y', OUTPUT_NODE.y + 4);
+      outputValText.setAttribute('text-anchor', 'middle');
+      outputValText.setAttribute('class', 'font-mono text-[11px] font-bold');
+      outputValText.textContent = '0.50';
+
+      const outTitle = document.createElementNS(SVG_NS, 'text');
+      outTitle.setAttribute('x', OUTPUT_NODE.x + circleR + 36);
+      outTitle.setAttribute('y', OUTPUT_NODE.y - 10);
+      outTitle.setAttribute('text-anchor', 'middle');
+      outTitle.setAttribute('class', 'fill-indigo-600 dark:fill-indigo-400 font-mono text-[12px] font-bold');
+      outTitle.textContent = 'y (Output)';
+
+      outG.addEventListener('mousemove', (evt) => {
+        showTooltip(
+          evt,
+          `Output Node <b>y</b><br/>Pre-act v: ${probeV.toFixed(4)}<br/>Sigmoid y: <span class="text-cyan-400 font-bold">${probeY.toFixed(12)}</span>`
+        );
+      });
+      outG.addEventListener('mouseleave', hideTooltip);
+
+      outG.appendChild(outputCircleEl);
+      outG.appendChild(outputValText);
+      outG.appendChild(outTitle);
+      nodesLayer.appendChild(outG);
+    }
+
+    // Update SVG edge colors/thicknesses and node activation fills
+    function updateNetworkSVG() {
+      // Update W1 edges
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 3; j++) {
+          const w = W1[i][j];
+          const line = edgeElementsW1[i][j];
+          const isPos = w >= 0;
+          const mag = Math.min(Math.abs(w), 8.0);
+          const strokeWidth = 1.1 + (mag / 8.0) * 3.4;
+          const opacity = 0.35 + Math.min(mag / 5.0, 0.65);
+
+          line.setAttribute('stroke', isPos ? '#10b981' : '#f43f5e');
+          line.setAttribute('stroke-width', strokeWidth.toFixed(2));
+          line.setAttribute('stroke-opacity', opacity.toFixed(2));
+          line.setAttribute('marker-end', isPos ? 'url(#arrow-pos)' : 'url(#arrow-neg)');
+        }
+      }
+
+      // Update W2 edges
+      for (let i = 0; i < 4; i++) {
+        const w = W2[i];
+        const line = edgeElementsW2[i];
+        const isPos = w >= 0;
+        const mag = Math.min(Math.abs(w), 10.0);
+        const strokeWidth = 1.2 + (mag / 10.0) * 3.8;
+        const opacity = 0.4 + Math.min(mag / 5.0, 0.6);
+
+        line.setAttribute('stroke', isPos ? '#10b981' : '#f43f5e');
+        line.setAttribute('stroke-width', strokeWidth.toFixed(2));
+        line.setAttribute('stroke-opacity', opacity.toFixed(2));
+        line.setAttribute('marker-end', isPos ? 'url(#arrow-pos)' : 'url(#arrow-neg)');
+      }
+
+      // Compute forward pass on active probeInput
+      const { v1, y1, v, y } = forwardPass(probeInput);
+      probeV1 = v1;
+      probeY1 = y1;
+      probeV = v;
+      probeY = y;
+
+      // Update Input node texts
+      for (let j = 0; j < 3; j++) {
+        inputValTexts[j].textContent = Number.isInteger(probeInput[j])
+          ? probeInput[j].toString()
+          : probeInput[j].toFixed(1);
+      }
+
+      // Update Hidden node circles & texts
+      for (let i = 0; i < 4; i++) {
+        const act = y1[i];
+        hiddenCircleEls[i].setAttribute('fill', activationToColor(act));
+        hiddenValTexts[i].textContent = act.toFixed(2);
+        hiddenValTexts[i].setAttribute('fill', act > 0.55 ? '#0f172a' : '#f8fafc');
+      }
+
+      // Update Output node circle & text
+      outputCircleEl.setAttribute('fill', activationToColor(y));
+      outputValText.textContent = y.toFixed(2);
+      outputValText.setAttribute('fill', y > 0.55 ? '#0f172a' : '#f8fafc');
+
+      // Update Probe Summary Bar
+      document.getElementById('probeInputText').textContent =
+        `[${probeInput.map((v) => (Number.isInteger(v) ? v : v.toFixed(2))).join(', ')}]`;
+      document.getElementById('probeHiddenText').textContent =
+        `[${y1.map((v) => v.toFixed(2)).join(', ')}]`;
+      document.getElementById('probeOutputText').textContent = y.toFixed(9);
+
+      if (activeRowIndex >= 0 && activeRowIndex < 4) {
+        const target = D_DATA[activeRowIndex];
+        const err = target - y;
+        document.getElementById('probeErrorText').textContent =
+          `${target} (e: ${err >= 0 ? '+' : ''}${err.toFixed(4)})`;
+      } else {
+        document.getElementById('probeErrorText').textContent = `Custom Probe`;
+      }
+    }
+
+    // Interpolate node fill color from deep slate (0.0) -> indigo (0.5) -> bright cyan/emerald (1.0)
+    function activationToColor(val) {
+      const clamped = Math.max(0, Math.min(1, val));
+      if (clamped < 0.5) {
+        const t = clamped * 2;
+        const r = Math.round(30 + t * (79 - 30));
+        const g = Math.round(41 + t * (70 - 41));
+        const b = Math.round(59 + t * (229 - 59));
+        return `rgb(${r}, ${g}, ${b})`;
+      } else {
+        const t = (clamped - 0.5) * 2;
+        const r = Math.round(79 + t * (52 - 79));
+        const g = Math.round(70 + t * (211 - 70));
+        const b = Math.round(229 + t * (153 - 229));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+    }
+
+    // Tooltip helpers
+    function showTooltip(evt, htmlContent) {
+      const tooltip = document.getElementById('svgTooltip');
+      const container = tooltip.parentElement.getBoundingClientRect();
+      tooltip.innerHTML = htmlContent;
+      tooltip.style.opacity = '1';
+
+      let left = evt.clientX - container.left + 12;
+      let top = evt.clientY - container.top - 12;
+
+      if (left + 190 > container.width) {
+        left = evt.clientX - container.left - 195;
+      }
+      if (top < 8) top = 8;
+
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      document.getElementById('svgTooltip').style.opacity = '0';
+    }
+
+    /**
+     * ============================================================================
+     * 3. CANVAS VISUALIZATIONS: MSE LOSS CURVE & 2D XOR DECISION BOUNDARY
+     * ============================================================================
+     */
+    function drawLossChart() {
+      const canvas = document.getElementById('lossCanvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(200, (rect.width - 16) * dpr);
+      canvas.height = Math.max(140, (rect.height - 16) * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 38, padR = 12, padT = 12, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Grid lines
+      ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+      ctx.textAlign = 'right';
+
+      const maxMse = 0.30;
+      for (let i = 0; i <= 3; i++) {
+        const val = (maxMse / 3) * i;
+        const y = padT + plotH - (val / maxMse) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillText(val.toFixed(2), padL - 5, y + 3);
+      }
+
+      if (lossHistory.length < 2) {
+        ctx.textAlign = 'center';
+        ctx.fillText('Click "Train" to plot MSE convergence', padL + plotW / 2, padT + plotH / 2);
+        return;
+      }
+
+      const minEp = lossHistory[0].epoch;
+      const maxEp = Math.max(lossHistory[lossHistory.length - 1].epoch, minEp + 1);
+
+      // Gradient fill under curve
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+      grad.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+
+      ctx.beginPath();
+      lossHistory.forEach((pt, idx) => {
+        const px = padL + ((pt.epoch - minEp) / (maxEp - minEp)) * plotW;
+        const py = padT + plotH - (Math.min(pt.mse, maxMse) / maxMse) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+
+      // Stroke line
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Close area for gradient fill
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // X-axis epoch labels
+      ctx.textAlign = 'left';
+      ctx.fillText(`Ep ${minEp}`, padL, h - 5);
+      ctx.textAlign = 'right';
+      ctx.fillText(`Ep ${maxEp.toLocaleString()}`, padL + plotW, h - 5);
+    }
+
+    function drawDecisionHeatmap() {
+      const canvas = document.getElementById('heatmapCanvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const size = Math.max(150, Math.min(rect.width - 16, rect.height - 16));
+      canvas.width = size;
+      canvas.height = size;
+
+      const ctx = canvas.getContext('2d');
+      const gridRes = 36; // 36x36 grid for smooth real-time rendering
+      const cellW = size / gridRes;
+      const cellH = size / gridRes;
+      const biasVal = probeInput[2];
+
+      for (let gx = 0; gx < gridRes; gx++) {
+        const x1 = (gx + 0.5) / gridRes;
+        for (let gy = 0; gy < gridRes; gy++) {
+          // Invert Y so y=1 is at the top and y=0 is at the bottom
+          const x2 = 1.0 - (gy + 0.5) / gridRes;
+          const { y } = forwardPass([x1, x2, biasVal]);
+
+          // Color map: Rose (#f43f5e) at 0.0 -> Slate (#334155) at 0.5 -> Emerald (#10b981) at 1.0
+          let r, g, b;
+          if (y < 0.5) {
+            const t = y * 2;
+            r = Math.round(244 + t * (51 - 244));
+            g = Math.round(63 + t * (65 - 63));
+            b = Math.round(94 + t * (85 - 94));
+          } else {
+            const t = (y - 0.5) * 2;
+            r = Math.round(51 + t * (16 - 51));
+            g = Math.round(65 + t * (185 - 65));
+            b = Math.round(85 + t * (129 - 85));
+          }
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(gx * cellW, gy * cellH, Math.ceil(cellW), Math.ceil(cellH));
+        }
+      }
+
+      // Draw the 4 XOR training corner markers
+      const pad = 14;
+      const innerSize = size - pad * 2;
+      X_DATA.forEach((pt, idx) => {
+        const cx = pad + pt[0] * innerSize;
+        const cy = pad + (1 - pt[1]) * innerSize;
+        const target = D_DATA[idx];
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = target === 1 ? '#10b981' : '#f43f5e';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(target.toString(), cx, cy + 0.5);
+      });
+
+      // Draw current custom probe crosshair if active
+      const px = pad + probeInput[0] * innerSize;
+      const py = pad + (1 - probeInput[1]) * innerSize;
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    /**
+     * ============================================================================
+     * 4. UI TABLES, MATRICES & PYTHON REFERENCE CODE
+     * ============================================================================
+     */
+    function updateTruthTableAndMatrices() {
+      // 1. Update Truth Table
+      const tbody = document.getElementById('truthTableBody');
+      tbody.innerHTML = '';
+
+      X_DATA.forEach((row, idx) => {
+        const target = D_DATA[idx];
+        const { y } = forwardPass(row);
+        const absErr = Math.abs(target - y);
+        const isPass = absErr < 0.05;
+        const isSelected = activeRowIndex === idx;
+
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer transition-colors ${
+          isSelected
+            ? 'bg-indigo-500/15 dark:bg-indigo-500/20'
+            : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+        }`;
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+            [${row[0]}, ${row[1]}, ${row[2]}]
+          </td>
+          <td class="py-2.5 px-2 text-center font-bold ${
+            target === 1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+          }">
+            ${target}
+          </td>
+          <td class="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+            ${y.toFixed(15)}
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+              isPass
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+            }">
+              ${isPass ? 'PASS' : `Δ ${absErr.toFixed(3)}`}
+            </span>
+          </td>
+        `;
+
+        tr.addEventListener('click', () => {
+          activeRowIndex = idx;
+          probeInput = [...row];
+          syncCustomSlidersFromProbe();
+          refreshAllViews();
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      // 2. Update W1 Matrix Display
+      const w1Container = document.getElementById('w1MatrixContainer');
+      w1Container.innerHTML = W1.map((row, rIdx) => {
+        const formatted = row
+          .map((val) => {
+            const color = val >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+            const signPad = val >= 0 ? ' ' : '';
+            return `<span class="${color}">${signPad}${val.toFixed(6)}</span>`;
+          })
+          .join(',  ');
+        return `<div class="whitespace-nowrap"><span class="text-slate-400 select-none">h${rIdx + 1}: [</span>${formatted}<span class="text-slate-400 select-none">]</span></div>`;
+      }).join('');
+
+      // 3. Update W2 Matrix Display
+      const w2Container = document.getElementById('w2MatrixContainer');
+      const w2Formatted = W2.map((val) => {
+        const color = val >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+        const signPad = val >= 0 ? ' ' : '';
+        return `<span class="${color}">${signPad}${val.toFixed(6)}</span>`;
+      }).join(',  ');
+      w2Container.innerHTML = `<div class="whitespace-nowrap"><span class="text-slate-400 select-none">y : [</span>${w2Formatted}<span class="text-slate-400 select-none">]</span></div>`;
+
+      // 4. Update Telemetry Counters & Convergence Status Badge
+      const mse = computeMSE();
+      document.getElementById('epochCounter').textContent = epoch.toLocaleString();
+      document.getElementById('mseCounter').textContent = mse.toFixed(6);
+      document.getElementById('lossBadge').textContent = `MSE: ${mse.toFixed(5)}`;
+
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      if (isContinuousRunning || batchRemaining > 0) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-indigo-500 animate-ping';
+        statusText.textContent = 'Training in Progress...';
+      } else if (mse < 0.001) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        statusText.textContent = 'Converged (XOR Solved)';
+      } else if (epoch > 0) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+        statusText.textContent = `Trained (${epoch.toLocaleString()} epochs)`;
+      } else {
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        statusText.textContent = 'Untrained (Random Weights)';
+      }
+    }
+
+    // Python Reference Code Snippets (exact match to user's provided files)
+    const PYTHON_FILES = {
+      test: `from Sigmoid import *
+from BackpropXOR import *
+import numpy as np 
+
+def TestBackpropXOR():
+    X = np.array([[0, 0, 1],
+                  [0, 1, 1],
+                  [1, 0, 1],
+                  [1, 1, 1]])
+    
+    D = np.array([[0],
+                  [1],
+                  [1],
+                  [0]])
+    
+    W1 = 2*np.random.random((4, 3)) - 1
+    W2 = 2*np.random.random((1, 4)) - 1
+    
+    for _epoch in range(10000):
+        W1, W2 = BackpropXOR(W1, W2, X, D)
+
+    N = 4
+    for k in range(4):
+        x  = X[k ,:].T       
+        v1 = np.matmul(W1, x)
+        y1 = Sigmoid(v1)
+        v  = np.matmul(W2, y1)
+        y  = Sigmoid(v)
+        print(f"{y[0]:.15f}")
+        
+    print("Practic by Somnang MeanLeap (00)")
+
+if __name__ == '__main__':
+    TestBackpropXOR()`,
+      backprop: `import numpy as np
+from Sigmoid import *
+
+def BackpropXOR(W1, W2, X, D):
+    alpha = 0.9
+    
+    N = 4
+    for k in range(N):
+        x = X[k, :].T
+        d = D[k]
+        
+        v1 = np.matmul(W1, x)
+        y1 = Sigmoid(v1)
+        v  = np.matmul(W2, y1)
+        y  = Sigmoid(v)
+        
+        e     = d - y
+        delta = y*(1-y) * e
+        
+        e1     = np.matmul(W2.T, delta)
+        delta1 = y1*(1-y1) * e1
+        
+        dW1 = (alpha*delta1).reshape(4, 1) * x.reshape(1, 3)
+        W1  = W1 + dW1
+        
+        dW2 = alpha * delta * y1
+        W2  = W2 + dW2
+    
+    return W1, W2`,
+      sigmoid: `import numpy as np
+
+def Sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))`
+    };
+
+    let currentPyFile = 'test';
+
+    function showPyFile(fileKey) {
+      currentPyFile = fileKey;
+      document.getElementById('pythonCodeDisplay').textContent = PYTHON_FILES[fileKey];
+      ['test', 'backprop', 'sigmoid'].forEach((k) => {
+        const btn = document.getElementById(`pyBtn-${k}`);
+        if (k === fileKey) {
+          btn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        }
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 5. TRAINING ANIMATION LOOP & EVENT HANDLERS
+     * ============================================================================
+     */
+    function refreshAllViews() {
+      updateNetworkSVG();
+      updateTruthTableAndMatrices();
+      drawLossChart();
+      drawDecisionHeatmap();
+    }
+
+    function animationStep() {
+      if (!isContinuousRunning && batchRemaining <= 0) {
+        animFrameId = null;
+        updatePlayPauseUI(false);
+        refreshAllViews();
+        return;
+      }
+
+      const speed = parseInt(document.getElementById('speedSelect').value, 10) || 250;
+      let stepsThisFrame = speed;
+
+      if (batchRemaining > 0) {
+        stepsThisFrame = Math.min(speed, batchRemaining);
+        batchRemaining -= stepsThisFrame;
+      }
+
+      for (let s = 0; s < stepsThisFrame; s++) {
+        trainOneEpoch();
+      }
+      recordLossPoint();
+      refreshAllViews();
+
+      if (isContinuousRunning || batchRemaining > 0) {
+        animFrameId = requestAnimationFrame(animationStep);
+      } else {
+        animFrameId = null;
+        updatePlayPauseUI(false);
+        refreshAllViews();
+      }
+    }
+
+    function startLoopIfNeeded() {
+      if (!animFrameId) {
+        animFrameId = requestAnimationFrame(animationStep);
+      }
+    }
+
+    function updatePlayPauseUI(playing) {
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const text = document.getElementById('playPauseText');
+      if (playing) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        text.textContent = 'Pause Training';
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        text.textContent = 'Continuous Train';
+      }
+    }
+
+    // Custom Input Helpers
+    function syncCustomSlidersFromProbe() {
+      document.getElementById('customX1Slider').value = probeInput[0];
+      document.getElementById('customX2Slider').value = probeInput[1];
+      document.getElementById('customX1Val').textContent = probeInput[0].toFixed(2);
+      document.getElementById('customX2Val').textContent = probeInput[1].toFixed(2);
+      document.getElementById('customBiasVal').textContent = probeInput[2].toFixed(2);
+    }
+
+    window.setCustomInput = function (x1, x2) {
+      if (x1 !== null) probeInput[0] = x1;
+      if (x2 !== null) probeInput[1] = x2;
+      // Check if it matches one of the 4 truth table rows
+      const matchIdx = X_DATA.findIndex(
+        (r) => r[0] === probeInput[0] && r[1] === probeInput[1] && r[2] === probeInput[2]
+      );
+      activeRowIndex = matchIdx;
+      syncCustomSlidersFromProbe();
+      refreshAllViews();
+    };
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        banner.classList.add('translate-y-20', 'opacity-0');
+      }, 2200);
+    }
+
+    // Wire up all DOM listeners on load
+    window.addEventListener('DOMContentLoaded', () => {
+      initializeWeights();
+      buildNetworkSVG();
+      showPyFile('test');
+      refreshAllViews();
+
+      // Train Target Batch Button
+      document.getElementById('trainBatchBtn').addEventListener('click', () => {
+        const target = parseInt(document.getElementById('targetEpochsSelect').value, 10) || 10000;
+        batchRemaining += target;
+        updatePlayPauseUI(true);
+        startLoopIfNeeded();
+      });
+
+      // Target Epochs Selector updates button label
+      document.getElementById('targetEpochsSelect').addEventListener('change', (e) => {
+        const val = parseInt(e.target.value, 10);
+        document.getElementById('trainBatchLabel').textContent = `Train ${val.toLocaleString()} Epochs`;
+      });
+
+      // Continuous Play/Pause Button
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        isContinuousRunning = !isContinuousRunning;
+        if (!isContinuousRunning) {
+          batchRemaining = 0;
+        }
+        updatePlayPauseUI(isContinuousRunning);
+        if (isContinuousRunning) {
+          startLoopIfNeeded();
+        }
+      });
+
+      // Step 1 Epoch Button
+      document.getElementById('stepEpochBtn').addEventListener('click', () => {
+        isContinuousRunning = false;
+        batchRemaining = 0;
+        updatePlayPauseUI(false);
+        trainOneEpoch();
+        recordLossPoint();
+        refreshAllViews();
+      });
+
+      // Reset Weights Button
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        isContinuousRunning = false;
+        batchRemaining = 0;
+        updatePlayPauseUI(false);
+        initializeWeights();
+        refreshAllViews();
+        showToast('Weights re-initialized randomly in [-1, 1]');
+      });
+
+      // Learning Rate Slider
+      document.getElementById('alphaSlider').addEventListener('input', (e) => {
+        alpha = parseFloat(e.target.value);
+        document.getElementById('alphaValue').textContent = alpha.toFixed(2);
+        document.getElementById('headerAlpha').textContent = alpha.toFixed(2);
+      });
+
+      // Custom Input Sliders
+      document.getElementById('customX1Slider').addEventListener('input', (e) => {
+        probeInput[0] = parseFloat(e.target.value);
+        activeRowIndex = -1;
+        syncCustomSlidersFromProbe();
+        refreshAllViews();
+      });
+
+      document.getElementById('customX2Slider').addEventListener('input', (e) => {
+        probeInput[1] = parseFloat(e.target.value);
+        activeRowIndex = -1;
+        syncCustomSlidersFromProbe();
+        refreshAllViews();
+      });
+
+      // Bias Lock Checkbox
+      document.getElementById('biasLockCheckbox').addEventListener('change', (e) => {
+        probeInput[2] = e.target.checked ? 1.0 : 0.0;
+        syncCustomSlidersFromProbe();
+        refreshAllViews();
+      });
+
+      // Interactive click/drag on 2D XOR Decision Boundary Heatmap
+      const heatmapCanvas = document.getElementById('heatmapCanvas');
+      const handleHeatmapPointer = (evt) => {
+        const rect = heatmapCanvas.getBoundingClientRect();
+        const pad = 14;
+        const innerW = rect.width - pad * 2;
+        const innerH = rect.height - pad * 2;
+        const nx = Math.max(0, Math.min(1, (evt.clientX - rect.left - pad) / innerW));
+        const ny = Math.max(0, Math.min(1, 1 - (evt.clientY - rect.top - pad) / innerH));
+        probeInput[0] = parseFloat(nx.toFixed(2));
+        probeInput[1] = parseFloat(ny.toFixed(2));
+        activeRowIndex = -1;
+        syncCustomSlidersFromProbe();
+        refreshAllViews();
+      };
+
+      let isDraggingHeatmap = false;
+      heatmapCanvas.addEventListener('mousedown', (e) => {
+        isDraggingHeatmap = true;
+        handleHeatmapPointer(e);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingHeatmap) handleHeatmapPointer(e);
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingHeatmap = false;
+      });
+
+      // Tabs: Live Matrices vs Python Reference Code
+      const tabMatricesBtn = document.getElementById('tabMatricesBtn');
+      const tabPythonBtn = document.getElementById('tabPythonBtn');
+      const matricesPanel = document.getElementById('matricesPanel');
+      const pythonPanel = document.getElementById('pythonPanel');
+      let activeTab = 'matrices';
+
+      tabMatricesBtn.addEventListener('click', () => {
+        activeTab = 'matrices';
+        matricesPanel.classList.remove('hidden');
+        pythonPanel.classList.add('hidden');
+        tabMatricesBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+        tabPythonBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      });
+
+      tabPythonBtn.addEventListener('click', () => {
+        activeTab = 'python';
+        pythonPanel.classList.remove('hidden');
+        matricesPanel.classList.add('hidden');
+        tabPythonBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+        tabMatricesBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      });
+
+      // Copy Button (using fallback execCommand for iframe compatibility)
+      document.getElementById('copyActiveTabBtn').addEventListener('click', () => {
+        let textToCopy = '';
+        if (activeTab === 'python') {
+          textToCopy = PYTHON_FILES[currentPyFile];
+        } else {
+          const w1Str = `W1 = [\n${W1.map((r) => '  [' + r.map((v) => v.toFixed(8)).join(', ') + ']').join(',\n')}\n]`;
+          const w2Str = `W2 = [[${W2.map((v) => v.toFixed(8)).join(', ')}]]`;
+          textToCopy = `${w1Str}\n\n${w2Str}`;
+        }
+
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(activeTab === 'python' ? 'Copied Python code!' : 'Copied W1 & W2 weight matrices!');
+        } catch (err) {
+          showToast('Unable to copy');
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // Theme Toggle (Light / Dark)
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        drawLossChart();
+        drawDecisionHeatmap();
+      });
+
+      // Responsive Canvas Resize
+      window.addEventListener('resize', () => {
+        drawLossChart();
+        drawDecisionHeatmap();
+      });
+    });
+  </script>
+</body>
+</html>
